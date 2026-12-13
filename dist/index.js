@@ -1,66 +1,375 @@
-/**
- * @module social-auth-kit
- * Professional and lightweight social authentication toolkit for Node.js.
- */
-import { verifyGoogleToken } from "./google/verifyGoogleToken.js";
-import { AuthError } from "./errors/AuthError.js";
-import { AUTH_ERRORS } from "./errors/codes.js";
-import { extractToken } from "./utils/token.js";
-import { SocialAuth } from "./SocialAuth.js";
-/**
- * Cleaned user data object returned by successful authentication.
- * @typedef {Object} SocialUser
- * @property {string} id - The provider-specific unique user ID.
- * @property {string|undefined} email - The user email address.
- * @property {string|undefined} name - The full name of the user.
- * @property {string|undefined} picture - URL to the user profile photo.
- * @property {"google"} provider - The authentication provider name.
- */
-/**
- * High-performance Google ID Token verification.
- *
- * Performance: Uses a cached OAuth2Client singleton internally.
- * Security: Validates issuer (iss), audience (aud), and email_verified.
- *
- * @param {string} token - The raw ID token received from the frontend.
- * @param {string} clientId - Your Google OAuth 2.0 Web Client ID.
- * @returns {Promise<SocialUser>} The verified and cleaned user profile.
- *
- * @throws {AuthError}
- * Rejects with:
- * - "MISSING_TOKEN" (401)
- * - "INVALID_TOKEN" (401)
- * - "INVALID_ISSUER" (403)
- * - "EMAIL_NOT_VERIFIED" (401)
- * - "AUDIENCE_MISMATCH" (401)
- * - "TOKEN_EXPIRED" (401)
- *
- * @example
- * ```javascript
- * import { verifyGoogleToken } from "social-auth-kit";
- *
- * try {
- *   const user = await verifyGoogleToken(idToken, process.env.GOOGLE_CLIENT_ID);
- *   console.log(`Welcome, ${user.name}!`);
- * } catch (error) {
- *   if (error.code === "TOKEN_EXPIRED") {
- *      // Handle re-authentication
- *   }
- * }
- * ```
- */
-async function verifyGoogle(token, clientId) {
-    return await verifyGoogleToken(token, clientId);
-}
-// Exports
-export { verifyGoogle as verifyGoogleToken, AuthError, AUTH_ERRORS, extractToken, SocialAuth };
-/**
- * Default export provide a cleaner interface for some bundlers.
- */
-export default {
-    verifyGoogleToken: verifyGoogle,
-    AuthError,
-    AUTH_ERRORS,
-    extractToken,
-    SocialAuth
+// src/google/verifyGoogleToken.js
+import { OAuth2Client } from "google-auth-library";
+
+// src/errors/AuthError.js
+var AuthError = class _AuthError extends Error {
+  /**
+   * @param {string} message - Human-readable error message.
+   * @param {string} [code="SOCIAL_AUTH_ERROR"] - Machine-readable error code.
+   * @param {number} [statusCode=401] - Suggested HTTP status code.
+   */
+  constructor(message, code = "SOCIAL_AUTH_ERROR", statusCode = 401) {
+    super(message);
+    this.name = "AuthError";
+    this.code = code;
+    this.statusCode = statusCode;
+    if (Error.captureStackTrace) {
+      Error.captureStackTrace(this, _AuthError);
+    }
+  }
 };
+
+// src/errors/codes.js
+var AUTH_ERRORS = Object.freeze({
+  MISSING_TOKEN: "MISSING_TOKEN",
+  MISSING_CLIENT_ID: "MISSING_CLIENT_ID",
+  INVALID_TOKEN_FORMAT: "INVALID_TOKEN_FORMAT",
+  TOKEN_TOO_LARGE: "TOKEN_TOO_LARGE",
+  INVALID_TOKEN: "INVALID_TOKEN",
+  INVALID_USER_ID: "INVALID_USER_ID",
+  EMAIL_MISSING: "EMAIL_MISSING",
+  EMAIL_NOT_VERIFIED: "EMAIL_NOT_VERIFIED",
+  INVALID_ISSUER: "INVALID_ISSUER",
+  AUDIENCE_MISMATCH: "AUDIENCE_MISMATCH",
+  TOKEN_EXPIRED: "TOKEN_EXPIRED",
+  GOOGLE_AUTH_FAILED: "GOOGLE_AUTH_FAILED",
+  MISSING_CONFIG: "MISSING_CONFIG",
+  UNSUPPORTED_PROVIDER: "UNSUPPORTED_PROVIDER",
+  MISSING_BEARER_TOKEN: "MISSING_BEARER_TOKEN",
+  AUTHENTICATION_FAILED: "AUTHENTICATION_FAILED",
+  VERIFICATION_TIMEOUT: "VERIFICATION_TIMEOUT",
+  DOMAIN_NOT_ALLOWED: "DOMAIN_NOT_ALLOWED",
+  INVALID_CONFIG: "INVALID_CONFIG"
+});
+
+// src/errors/TimeoutError.js
+var TimeoutError = class extends Error {
+  /**
+   * @param {string} [message] - Error message
+   */
+  constructor(message = "Token verification timeout") {
+    super(message);
+    this.name = "TimeoutError";
+  }
+};
+
+// src/google/verifyGoogleToken.js
+var clientPromise = null;
+async function getOAuthClient() {
+  if (!clientPromise) {
+    clientPromise = Promise.resolve(new OAuth2Client());
+  }
+  return clientPromise;
+}
+function validateClientId(clientId) {
+  if (!clientId) {
+    throw new AuthError(
+      "Google Client ID must be provided",
+      AUTH_ERRORS.MISSING_CLIENT_ID,
+      400
+    );
+  }
+  if (typeof clientId === "string") {
+    if (clientId.trim() === "") {
+      throw new AuthError(
+        "Google Client ID cannot be empty",
+        AUTH_ERRORS.MISSING_CLIENT_ID,
+        400
+      );
+    }
+    return;
+  }
+  if (Array.isArray(clientId)) {
+    if (clientId.length === 0) {
+      throw new AuthError(
+        "At least one Client ID must be provided",
+        AUTH_ERRORS.MISSING_CLIENT_ID,
+        400
+      );
+    }
+    clientId.forEach((id, index) => {
+      if (typeof id !== "string" || id.trim() === "") {
+        throw new AuthError(
+          `Invalid Client ID at index ${index}`,
+          AUTH_ERRORS.MISSING_CLIENT_ID,
+          400
+        );
+      }
+    });
+    return;
+  }
+  throw new AuthError(
+    "Google Client ID must be a string or an array of strings",
+    AUTH_ERRORS.MISSING_CLIENT_ID,
+    400
+  );
+}
+async function verifyGoogleToken(token, clientId, options = {}) {
+  const {
+    timeout = 5e3,
+    logger = null,
+    allowedDomains = null,
+    clockTolerance = 300
+  } = options;
+  if (typeof timeout !== "number" || !Number.isFinite(timeout) || timeout <= 0) {
+    throw new AuthError(
+      "Timeout must be a positive finite number",
+      AUTH_ERRORS.INVALID_CONFIG || "INVALID_CONFIG",
+      400
+    );
+  }
+  if (typeof clockTolerance !== "number" || !Number.isFinite(clockTolerance) || clockTolerance < 0) {
+    throw new AuthError(
+      "Clock tolerance must be a non-negative finite number",
+      AUTH_ERRORS.INVALID_CONFIG || "INVALID_CONFIG",
+      400
+    );
+  }
+  if (!token || typeof token !== "string") {
+    throw new AuthError(
+      "Google ID Token must be a non-empty string",
+      AUTH_ERRORS.MISSING_TOKEN,
+      401
+    );
+  }
+  const MAX_TOKEN_LENGTH = 5e3;
+  if (token.length > MAX_TOKEN_LENGTH) {
+    logger?.warn?.("Token size exceeds maximum allowed length", { length: token.length });
+    throw new AuthError(
+      "Token size exceeds maximum allowed length",
+      AUTH_ERRORS.TOKEN_TOO_LARGE,
+      400
+    );
+  }
+  if (!token.includes(".")) {
+    throw new AuthError(
+      "Invalid token format",
+      AUTH_ERRORS.INVALID_TOKEN_FORMAT,
+      400
+    );
+  }
+  validateClientId(clientId);
+  try {
+    const client = await getOAuthClient();
+    const verificationPromise = client.verifyIdToken({
+      idToken: token,
+      audience: clientId
+    });
+    let timeoutId;
+    const timeoutPromise = new Promise((_, reject) => {
+      timeoutId = setTimeout(
+        () => reject(new TimeoutError("Token verification timeout")),
+        timeout
+      );
+    });
+    let ticket;
+    try {
+      ticket = await Promise.race([verificationPromise, timeoutPromise]);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+    const payload = ticket.getPayload();
+    if (!payload) {
+      throw new AuthError(
+        "Invalid Google token: payload missing",
+        AUTH_ERRORS.INVALID_TOKEN,
+        401
+      );
+    }
+    if (!payload.sub) {
+      throw new AuthError(
+        "Invalid Google token: user id missing",
+        AUTH_ERRORS.INVALID_USER_ID,
+        401
+      );
+    }
+    if (!payload.email) {
+      throw new AuthError(
+        "Google account email missing",
+        AUTH_ERRORS.EMAIL_MISSING,
+        401
+      );
+    }
+    const expirationTime = (payload.exp + clockTolerance) * 1e3;
+    if (expirationTime < Date.now()) {
+      throw new AuthError(
+        "Google session has expired",
+        AUTH_ERRORS.TOKEN_EXPIRED,
+        401
+      );
+    }
+    const validIssuers = [
+      "accounts.google.com",
+      "https://accounts.google.com"
+    ];
+    if (!validIssuers.includes(payload.iss)) {
+      logger?.warn?.(
+        "Security Alert: Invalid token issuer detected",
+        { issuer: payload.iss }
+      );
+      throw new AuthError(
+        "Security Alert: Invalid token issuer",
+        AUTH_ERRORS.INVALID_ISSUER,
+        403
+      );
+    }
+    if (payload.email_verified !== true) {
+      throw new AuthError(
+        "User email is not verified by Google",
+        AUTH_ERRORS.EMAIL_NOT_VERIFIED,
+        401
+      );
+    }
+    if (allowedDomains && Array.isArray(allowedDomains)) {
+      const normalizedAllowed = allowedDomains.filter((d) => typeof d === "string" && d.trim() !== "").map((d) => d.trim().toLowerCase());
+      const userDomain = typeof payload.hd === "string" ? payload.hd.trim().toLowerCase() : "";
+      if (!userDomain || !normalizedAllowed.includes(userDomain)) {
+        logger?.warn?.("Security Alert: User domain is not allowed", { hd: payload.hd });
+        throw new AuthError(
+          "User domain is not authorized",
+          AUTH_ERRORS.DOMAIN_NOT_ALLOWED,
+          403
+        );
+      }
+    }
+    const audiences = Array.isArray(clientId) ? clientId : [clientId];
+    if (!audiences.includes(payload.aud)) {
+      throw new AuthError(
+        "Token audience mismatch",
+        AUTH_ERRORS.AUDIENCE_MISMATCH,
+        401
+      );
+    }
+    logger?.info?.(
+      "Token verified successfully",
+      { email: payload.email }
+    );
+    return Object.freeze({
+      id: payload.sub,
+      email: payload.email,
+      name: payload.name,
+      picture: payload.picture,
+      provider: "google",
+      raw: payload
+    });
+  } catch (error) {
+    if (error instanceof AuthError) throw error;
+    const err = (
+      /** @type {Error | any} */
+      error
+    );
+    if (err instanceof TimeoutError) {
+      logger?.warn?.("Token verification timeout", { timeout });
+      throw new AuthError(
+        "Token verification timeout. Please try again.",
+        AUTH_ERRORS.VERIFICATION_TIMEOUT,
+        500
+      );
+    }
+    const msg = err.message?.toLowerCase?.() || "";
+    if (msg.includes("expired")) {
+      throw new AuthError(
+        "Google session has expired",
+        AUTH_ERRORS.TOKEN_EXPIRED,
+        401
+      );
+    }
+    logger?.error?.(
+      "Unexpected error during token verification",
+      { originalError: err.message }
+    );
+    throw new AuthError(
+      "Google authentication failed. Please check your credentials.",
+      AUTH_ERRORS.GOOGLE_AUTH_FAILED,
+      401
+    );
+  }
+}
+
+// src/utils/token.js
+function extractToken(authHeader) {
+  if (!authHeader || typeof authHeader !== "string") {
+    return null;
+  }
+  const match = authHeader.trim().match(/^bearer\s+(\S+)$/i);
+  return match ? match[1] : null;
+}
+
+// src/SocialAuth.js
+var SocialAuth = class {
+  /**
+   * @param {SocialAuthConfig} [config={}] Configuration object
+   */
+  constructor(config = {}) {
+    this.config = config;
+    this.logger = config.logger || null;
+    this.timeout = config.timeout || 5e3;
+  }
+  /**
+   * Verify an authentication token for a specific provider.
+   * 
+   * @param {"google"} provider - The provider name (e.g. "google")
+   * @param {string} token - The raw ID token from the frontend
+   * @param {VerifyOptions} [options] - Additional verification options
+   * @returns {Promise<SocialUser>} The verified user profile
+   * 
+   * @throws {AuthError} If provider is not configured or verification fails
+   * 
+   * @example
+   * ```javascript
+   * try {
+   *   const user = await auth.verify("google", idToken);
+   *   console.log(user.email);
+   * } catch (error) {
+   *   console.error(error.code);
+   * }
+   * ```
+   */
+  async verify(provider, token, options = {}) {
+    if (provider === "google") {
+      if (!this.config.google?.clientId) {
+        throw new AuthError(
+          "Google Client ID not configured",
+          AUTH_ERRORS.MISSING_CONFIG,
+          500
+        );
+      }
+      const verifyOptions = {
+        timeout: options.timeout ?? this.timeout,
+        logger: (options.logger ?? this.logger) || void 0,
+        allowedDomains: options.allowedDomains || void 0
+      };
+      return await verifyGoogleToken(
+        token,
+        this.config.google.clientId,
+        verifyOptions
+      );
+    }
+    throw new AuthError(
+      `Provider '${provider}' is not supported yet`,
+      AUTH_ERRORS.UNSUPPORTED_PROVIDER,
+      400
+    );
+  }
+};
+
+// src/index.js
+async function verifyGoogle(token, clientId, options = {}) {
+  return await verifyGoogleToken(token, clientId, options);
+}
+var index_default = {
+  verifyGoogleToken: verifyGoogle,
+  AuthError,
+  AUTH_ERRORS,
+  extractToken,
+  SocialAuth
+};
+export {
+  AUTH_ERRORS,
+  AuthError,
+  SocialAuth,
+  index_default as default,
+  extractToken,
+  verifyGoogle as verifyGoogleToken
+};
+//# sourceMappingURL=index.js.map

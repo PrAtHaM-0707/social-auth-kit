@@ -2,7 +2,7 @@
 
 Highly optimized, production-grade social authentication toolkit for Node.js. 
 
-[![npm version](https://img.shields.io/badge/npm-1.1.0-blue.svg)](https://www.npmjs.com/package/social-auth-kit)
+[![npm version](https://img.shields.io/npm/v/social-auth-kit.svg)](https://www.npmjs.com/package/social-auth-kit)
 [![Security Status](https://img.shields.io/badge/Security-Production--Ready-success.svg)](https://github.com/PrAtHaM-0707/social-auth-kit)
 [![TypeScript Support](https://img.shields.io/badge/TypeScript-Supported-blue.svg)](https://www.typescriptlang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -40,13 +40,24 @@ npm install social-auth-kit
 
 ## 🚀 Quick Start (Google)
 
+**ESM (`import`):**
 ```javascript
 import { verifyGoogleToken } from "social-auth-kit";
+```
 
+**CommonJS (`require`):**
+```javascript
+const { verifyGoogleToken } = require("social-auth-kit");
+```
+
+```javascript
 // Verify token
 async function authenticate(idToken) {
   try {
-    const user = await verifyGoogleToken(idToken, process.env.GOOGLE_CLIENT_ID);
+    const user = await verifyGoogleToken(idToken, process.env.GOOGLE_CLIENT_ID, {
+      timeout: 5000,       // Optional: timeout in ms (default: 5000)
+      clockTolerance: 300  // Optional: clock skew in seconds (default: 300)
+    });
     console.log(`Welcome, ${user.name}!`);
     return user;
   } catch (error) {

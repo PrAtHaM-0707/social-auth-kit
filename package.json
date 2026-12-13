@@ -45,7 +45,7 @@
     "authentication-library",
     "jwt-verification"
   ],
-  "author": "",
+  "author": "Pratham Mittal",
   "license": "MIT",
   "type": "module",
   "engines": {

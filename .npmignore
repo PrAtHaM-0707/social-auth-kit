@@ -2,6 +2,11 @@ tests
 .github
 node_modules
 tsconfig.json
+tsup.config.js
 vitest.config.js
+coverage
 .env
 .DS_Store
+*.local.md
+CONTRIBUTING.md
+CODE_OF_CONDUCT.md

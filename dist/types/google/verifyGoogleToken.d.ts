@@ -9,6 +9,7 @@
  * @property {Function} [logger.info] - Info logging function
  * @property {Function} [logger.debug] - Debug logging function
  * @property {string[]} [allowedDomains] - Optional list of allowed hosted domains (hd claim)
+ * @property {number} [clockTolerance=300] - Clock skew tolerance in seconds
  *
  * @param {string} token - The raw ID token from the client.
  * @param {string | string[]} clientId - Your Google OAuth 2.0 Web Client ID(s).
@@ -57,4 +58,8 @@ export type VerifyOptions = {
      * - Optional list of allowed hosted domains (hd claim)
      */
     allowedDomains?: string[] | undefined;
+    /**
+     * - Clock skew tolerance in seconds
+     */
+    clockTolerance?: number | undefined;
 };

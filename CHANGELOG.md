@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-13
+### Added
+- **Dual CJS & ESM Support**: Added `tsup` build pipeline outputting both CommonJS (`.cjs`) and ESM (`.js`) bundles with conditional `exports` for `.` and `./middlewares`.
+- **Configurable Clock Tolerance**: Added `clockTolerance` option (default `300` seconds) to `verifyGoogleToken`.
+- **Input Validation**: Added validation for `timeout` and `clockTolerance` options, introducing `AUTH_ERRORS.INVALID_CONFIG` (`400`).
+- **Open-Source Setup**: Added `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, GitHub Issue/PR templates, and `author` metadata.
+
+### Fixed
+- **Case-Insensitive Bearer Parsing**: `extractToken` now matches `Bearer`, `bearer`, and `BEARER` case-insensitively.
+- **Accurate HTTP Error Labels**: Express and Next.js middlewares now return `"Forbidden"` for `403` and `"Internal Server Error"` for `500` instead of `"Unauthorized"`.
+- **Domain Normalization**: `allowedDomains` and `payload.hd` are now trimmed and compared case-insensitively.
+
+## [1.3.2] - 2026-07-23
+### Fixed
+- **TypeScript Exports**: Exposed `./dist/types/*.d.ts` in `package.json` `exports`.
+
 ## [1.3.1] - 2026-07-23
 ### Improved
 - **Enterprise-Grade Testing**: Completely overhauled test suite with `vitest` to rigorously mock Google Auth Library. Added deep security validation tests simulating DoS payloads, network lag timeouts, and forged tokens.

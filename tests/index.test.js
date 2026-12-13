@@ -8,6 +8,8 @@ describe("Core & Utilities", () => {
     it("should extract bearer token correctly", () => {
       const token = extractToken("Bearer my-secret-token");
       expect(token).toBe("my-secret-token");
+      expect(extractToken("BEARER my-secret-token")).toBe("my-secret-token");
+      expect(extractToken("bearer my-secret-token")).toBe("my-secret-token");
     });
 
     it("should return null for invalid formats", () => {

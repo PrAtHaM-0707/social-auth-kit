@@ -21,7 +21,7 @@ export function extractToken(authHeader) {
 
   // Match "Bearer <token>" pattern with flexible whitespace
   // Case-insensitive for "Bearer"
-  const match = authHeader.trim().match(/^[Bb]earer\s+(\S+)$/);
+  const match = authHeader.trim().match(/^bearer\s+(\S+)$/i);
 
   return match ? match[1] : null;
 }

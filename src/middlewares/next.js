@@ -136,6 +136,10 @@ export const nextGoogleAuth = (options) => {
         const statusCode = err.statusCode || 401;
         const errorCode = err.code || AUTH_ERRORS.AUTHENTICATION_FAILED;
         const message = err.message || "Failed to authenticate token.";
+        const errorLabel =
+          statusCode === 403 ? "Forbidden" :
+          statusCode >= 500 ? "Internal Server Error" :
+          "Unauthorized";
 
         logger?.warn?.(
           "[social-auth-kit] Authentication failed",
@@ -144,7 +148,7 @@ export const nextGoogleAuth = (options) => {
 
         return new Response(
           JSON.stringify({
-            error: "Unauthorized",
+            error: errorLabel,
             message,
             code: errorCode
           }),

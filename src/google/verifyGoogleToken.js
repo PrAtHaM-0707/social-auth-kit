@@ -87,6 +87,7 @@ function validateClientId(clientId) {
  * @property {Function} [logger.info] - Info logging function
  * @property {Function} [logger.debug] - Debug logging function
  * @property {string[]} [allowedDomains] - Optional list of allowed hosted domains (hd claim)
+ * @property {number} [clockTolerance=300] - Clock skew tolerance in seconds
  * 
  * @param {string} token - The raw ID token from the client.
  * @param {string | string[]} clientId - Your Google OAuth 2.0 Web Client ID(s).
@@ -95,7 +96,28 @@ function validateClientId(clientId) {
  * @throws {AuthError} If validation or verification fails.
  */
 export async function verifyGoogleToken(token, clientId, options = {}) {
-  const { timeout = 5000, logger = null, allowedDomains = null } = options;
+  const {
+    timeout = 5000,
+    logger = null,
+    allowedDomains = null,
+    clockTolerance = 300
+  } = options;
+
+  if (typeof timeout !== "number" || !Number.isFinite(timeout) || timeout <= 0) {
+    throw new AuthError(
+      "Timeout must be a positive finite number",
+      AUTH_ERRORS.INVALID_CONFIG || "INVALID_CONFIG",
+      400
+    );
+  }
+
+  if (typeof clockTolerance !== "number" || !Number.isFinite(clockTolerance) || clockTolerance < 0) {
+    throw new AuthError(
+      "Clock tolerance must be a non-negative finite number",
+      AUTH_ERRORS.INVALID_CONFIG || "INVALID_CONFIG",
+      400
+    );
+  }
 
   // 1. INPUT VALIDATION LAYER
   if (!token || typeof token !== "string") {
@@ -180,9 +202,8 @@ export async function verifyGoogleToken(token, clientId, options = {}) {
       );
     }
 
-    // Clock skew tolerance: Allow 5 minutes (300 seconds)
-    const CLOCK_SKEW_SECONDS = 300;
-    const expirationTime = (payload.exp + CLOCK_SKEW_SECONDS) * 1000;
+    // Clock skew tolerance: Default 5 minutes (300 seconds)
+    const expirationTime = (payload.exp + clockTolerance) * 1000;
 
     if (expirationTime < Date.now()) {
       throw new AuthError(
@@ -220,7 +241,12 @@ export async function verifyGoogleToken(token, clientId, options = {}) {
 
     // Hosted Domain (hd) Check
     if (allowedDomains && Array.isArray(allowedDomains)) {
-      if (!payload.hd || !allowedDomains.includes(payload.hd)) {
+      const normalizedAllowed = allowedDomains
+        .filter((d) => typeof d === "string" && d.trim() !== "")
+        .map((d) => d.trim().toLowerCase());
+      const userDomain = typeof payload.hd === "string" ? payload.hd.trim().toLowerCase() : "";
+
+      if (!userDomain || !normalizedAllowed.includes(userDomain)) {
         logger?.warn?.("Security Alert: User domain is not allowed", { hd: payload.hd });
         throw new AuthError(
           "User domain is not authorized",

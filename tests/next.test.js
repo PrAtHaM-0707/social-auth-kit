@@ -69,7 +69,7 @@ describe("Next.js Middleware (nextGoogleAuth)", () => {
     const req = mockRequest("Bearer valid_token");
     const context = { params: { id: 1 } };
 
-    const response = await middleware(mockHandler)(req, context);
+    await middleware(mockHandler)(req, context);
 
     expect(req.user).toEqual(mockUser);
     expect(mockHandler).toHaveBeenCalledWith(req, context);

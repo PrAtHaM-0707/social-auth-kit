@@ -3,6 +3,7 @@ tests
 node_modules
 tsconfig.json
 tsup.config.js
+eslint.config.js
 vitest.config.js
 coverage
 .env

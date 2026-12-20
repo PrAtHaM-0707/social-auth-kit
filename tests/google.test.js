@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { verifyGoogleToken } from "../src/google/verifyGoogleToken.js";
 import { AuthError } from "../src/errors/AuthError.js";
 import { AUTH_ERRORS } from "../src/errors/codes.js";

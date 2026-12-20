@@ -1,6 +1,6 @@
 {
   "name": "social-auth-kit",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Lightweight, production-ready Google authentication toolkit for Node.js",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

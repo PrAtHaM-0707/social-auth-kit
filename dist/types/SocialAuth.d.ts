@@ -5,6 +5,7 @@
  * @typedef {Object} VerifyOptions
  * @property {number} [timeout] - Optional timeout override in milliseconds
  * @property {string[]} [allowedDomains] - Optional list of allowed hosted domains (hd claim)
+ * @property {number} [clockTolerance] - Optional clock skew tolerance in seconds
  * @property {Object} [logger] - Optional logger override
  */
 /**
@@ -94,6 +95,10 @@ export type VerifyOptions = {
      * - Optional list of allowed hosted domains (hd claim)
      */
     allowedDomains?: string[] | undefined;
+    /**
+     * - Optional clock skew tolerance in seconds
+     */
+    clockTolerance?: number | undefined;
     /**
      * - Optional logger override
      */

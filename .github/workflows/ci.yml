@@ -25,10 +25,13 @@ jobs:
       run: npm install
       
     - name: Run Type Check
-      run: npx tsc --skipLibCheck --target ES2022 --moduleResolution node --noEmit --allowJs --checkJs src/index.js src/middlewares.js src/middlewares/express.js src/utils/token.js src/google/verifyGoogleToken.js src/errors/AuthError.js src/SocialAuth.js
+      run: npx tsc --skipLibCheck --target ES2022 --moduleResolution node --noEmit --allowJs --checkJs src/index.js src/middlewares.js src/middlewares/express.js src/middlewares/next.js src/utils/token.js src/google/verifyGoogleToken.js src/errors/AuthError.js src/errors/codes.js src/errors/TimeoutError.js src/SocialAuth.js
 
     - name: Run Tests
       run: npm test
+
+    - name: Build Bundle
+      run: npm run build
 
     - name: Build Declarations
       run: npm run build:types

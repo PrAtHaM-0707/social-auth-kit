@@ -61,6 +61,10 @@ export type VerifyOptions = {
      * - Optional list of allowed hosted domains (hd claim)
      */
     allowedDomains?: string[] | undefined;
+    /**
+     * - Clock skew tolerance in seconds
+     */
+    clockTolerance?: number | undefined;
 };
 /**
  * Cleaned user data object returned by successful authentication.
@@ -89,6 +93,7 @@ export type VerifyOptions = {
  * @property {number} [timeout=5000] - Verification timeout in milliseconds
  * @property {Object} [logger] - Optional logger object with error, warn, info, debug methods
  * @property {string[]} [allowedDomains] - Optional list of allowed hosted domains (hd claim)
+ * @property {number} [clockTolerance=300] - Clock skew tolerance in seconds
  *
  * @param {string} token - The raw ID token received from the frontend.
  * @param {string|string[]} clientId - Your Google OAuth 2.0 Web Client ID(s).
@@ -105,6 +110,7 @@ export type VerifyOptions = {
  * - "INVALID_ISSUER" (403) - Token issuer is not Google
  * - "EMAIL_NOT_VERIFIED" (401) - User email is not verified
  * - "AUDIENCE_MISMATCH" (401) - Token audience doesn't match clientId
+ * - "INVALID_CONFIG" (400) - Invalid timeout or clockTolerance option
  * - "GOOGLE_AUTH_FAILED" (401) - Generic authentication failure
  *
  * @example

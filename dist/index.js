@@ -337,7 +337,8 @@ var SocialAuth = class {
       const verifyOptions = {
         timeout: options.timeout ?? this.timeout,
         logger: (options.logger ?? this.logger) || void 0,
-        allowedDomains: options.allowedDomains || void 0
+        allowedDomains: options.allowedDomains || void 0,
+        clockTolerance: options.clockTolerance
       };
       return await verifyGoogleToken(
         token,

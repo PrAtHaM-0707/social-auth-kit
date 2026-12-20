@@ -27,7 +27,7 @@
   "sideEffects": false,
   "repository": {
     "type": "git",
-    "url": "https://github.com/PrAtHaM-0707/social-auth-kit.git"
+    "url": "git+https://github.com/PrAtHaM-0707/social-auth-kit.git"
   },
   "bugs": {
     "url": "https://github.com/PrAtHaM-0707/social-auth-kit/issues"

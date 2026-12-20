@@ -177,7 +177,7 @@ async function verifyGoogleToken(token, clientId, options = {}) {
       400
     );
   }
-  if (!token.includes(".")) {
+  if (token.split(".").length !== 3) {
     throw new AuthError(
       "Invalid token format",
       AUTH_ERRORS.INVALID_TOKEN_FORMAT,

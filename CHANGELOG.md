@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-20
+### Added
+- **Apple Sign In Support**: Added `verifyAppleToken` and `SocialAuth.verify("apple", token)` using `jose` and Apple's public JWKS (`https://appleid.apple.com/auth/keys`).
+- **ESLint**: Added ESLint flat config (`eslint.config.js`) and CI lint check.
+
+### Fixed
+- **JWT Format Validation**: Tightened `verifyGoogleToken` format check to require 3 dot-separated JWT segments.
+
 ## [1.4.0] - 2026-12-13
 ### Added
 - **Dual CJS & ESM Support**: Added `tsup` build pipeline outputting both CommonJS (`.cjs`) and ESM (`.js`) bundles with conditional `exports` for `.` and `./middlewares`.

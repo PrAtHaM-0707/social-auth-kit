@@ -7,7 +7,7 @@ export default defineConfig({
   clean: false,
   splitting: false,
   sourcemap: true,
-  external: ["google-auth-library"],
+  external: ["google-auth-library", "jose"],
   outExtension({ format }) {
     return {
       js: format === "cjs" ? ".cjs" : ".js"

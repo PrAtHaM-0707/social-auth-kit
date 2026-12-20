@@ -4,6 +4,7 @@
  */
 
 import { verifyGoogleToken } from "./google/verifyGoogleToken.js";
+import { verifyAppleToken } from "./apple/verifyAppleToken.js";
 import { AuthError } from "./errors/AuthError.js";
 import { AUTH_ERRORS } from "./errors/codes.js";
 import { extractToken } from "./utils/token.js";
@@ -16,7 +17,7 @@ import { SocialAuth } from "./SocialAuth.js";
  * @property {string|undefined} email - The user email address.
  * @property {string|undefined} name - The full name of the user.
  * @property {string|undefined} picture - URL to the user profile photo.
- * @property {"google"} provider - The authentication provider name.
+ * @property {"google" | "apple"} provider - The authentication provider name.
  * @property {any} raw - The original, unparsed payload from the authentication provider.
  */
 
@@ -95,6 +96,7 @@ async function verifyGoogle(token, clientId, options = {}) {
 // Exports
 export {
   verifyGoogle as verifyGoogleToken,
+  verifyAppleToken,
   AuthError,
   AUTH_ERRORS,
   extractToken,

@@ -29,7 +29,7 @@ describe("Core & Utilities", () => {
 
     it("should throw missing provider for unknown providers", async () => {
       const auth = new SocialAuth({ google: { clientId: "xyz" } });
-      await expect(auth.verify("apple", "123")).rejects.toThrowError(/not supported/i);
+      await expect(auth.verify(/** @type {any} */ ("github"), "123")).rejects.toThrowError(/not supported/i);
     });
   });
 });

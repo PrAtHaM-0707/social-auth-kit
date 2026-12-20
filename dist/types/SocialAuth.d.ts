@@ -12,6 +12,8 @@
  * @typedef {Object} SocialAuthConfig
  * @property {Object} [google] Google OAuth configuration
  * @property {string|string[]} [google.clientId] Google Client ID(s)
+ * @property {Object} [apple] Apple Sign In configuration
+ * @property {string|string[]} [apple.clientId] Apple Services ID / Bundle ID(s)
  * @property {Object} [logger] Optional logger instance
  * @property {Function} [logger.error] Error logging function
  * @property {Function} [logger.warn] Warning logging function
@@ -66,7 +68,7 @@ export class SocialAuth {
     /**
      * Verify an authentication token for a specific provider.
      *
-     * @param {"google"} provider - The provider name (e.g. "google")
+     * @param {"google" | "apple"} provider - The provider name (e.g. "google", "apple")
      * @param {string} token - The raw ID token from the frontend
      * @param {VerifyOptions} [options] - Additional verification options
      * @returns {Promise<SocialUser>} The verified user profile
@@ -83,7 +85,7 @@ export class SocialAuth {
      * }
      * ```
      */
-    verify(provider: "google", token: string, options?: VerifyOptions): Promise<SocialUser>;
+    verify(provider: "google" | "apple", token: string, options?: VerifyOptions): Promise<SocialUser>;
 }
 export type SocialUser = import("./index.js").SocialUser;
 export type VerifyOptions = {
@@ -111,6 +113,15 @@ export type SocialAuthConfig = {
     google?: {
         /**
          * Google Client ID(s)
+         */
+        clientId?: string | string[] | undefined;
+    } | undefined;
+    /**
+     * Apple Sign In configuration
+     */
+    apple?: {
+        /**
+         * Apple Services ID / Bundle ID(s)
          */
         clientId?: string | string[] | undefined;
     } | undefined;

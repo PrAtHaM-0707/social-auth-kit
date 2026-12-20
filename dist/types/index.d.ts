@@ -29,7 +29,7 @@ export type SocialUser = {
     /**
      * - The authentication provider name.
      */
-    provider: "google";
+    provider: "google" | "apple";
     /**
      * - The original, unparsed payload from the authentication provider.
      */
@@ -73,7 +73,7 @@ export type VerifyOptions = {
  * @property {string|undefined} email - The user email address.
  * @property {string|undefined} name - The full name of the user.
  * @property {string|undefined} picture - URL to the user profile photo.
- * @property {"google"} provider - The authentication provider name.
+ * @property {"google" | "apple"} provider - The authentication provider name.
  * @property {any} raw - The original, unparsed payload from the authentication provider.
  */
 /**
@@ -145,8 +145,9 @@ export type VerifyOptions = {
  * ```
  */
 declare function verifyGoogle(token: string, clientId: string | string[], options?: VerifyOptions): Promise<SocialUser>;
+import { verifyAppleToken } from "./apple/verifyAppleToken.js";
 import { AuthError } from "./errors/AuthError.js";
 import { AUTH_ERRORS } from "./errors/codes.js";
 import { extractToken } from "./utils/token.js";
 import { SocialAuth } from "./SocialAuth.js";
-export { verifyGoogle as verifyGoogleToken, AuthError, AUTH_ERRORS, extractToken, SocialAuth };
+export { verifyGoogle as verifyGoogleToken, verifyAppleToken, AuthError, AUTH_ERRORS, extractToken, SocialAuth };

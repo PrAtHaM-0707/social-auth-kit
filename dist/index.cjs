@@ -25,6 +25,7 @@ __export(index_exports, {
   SocialAuth: () => SocialAuth,
   default: () => index_default,
   extractToken: () => extractToken,
+  verifyAppleToken: () => verifyAppleToken,
   verifyGoogleToken: () => verifyGoogle
 });
 module.exports = __toCommonJS(index_exports);
@@ -172,7 +173,7 @@ async function verifyGoogleToken(token, clientId, options = {}) {
       400
     );
   }
-  if (!token.includes(".")) {
+  if (token.split(".").length !== 3) {
     throw new AuthError(
       "Invalid token format",
       AUTH_ERRORS.INVALID_TOKEN_FORMAT,
@@ -317,6 +318,201 @@ async function verifyGoogleToken(token, clientId, options = {}) {
   }
 }
 
+// src/apple/verifyAppleToken.js
+var import_jose = require("jose");
+var APPLE_JWKS_URL = "https://appleid.apple.com/auth/keys";
+var APPLE_ISSUER = "https://appleid.apple.com";
+var appleJwks = null;
+function getAppleJWKS() {
+  if (!appleJwks) {
+    appleJwks = (0, import_jose.createRemoteJWKSet)(new URL(APPLE_JWKS_URL));
+  }
+  return appleJwks;
+}
+function validateClientId2(clientId) {
+  if (!clientId) {
+    throw new AuthError(
+      "Apple Client ID must be provided",
+      AUTH_ERRORS.MISSING_CLIENT_ID,
+      400
+    );
+  }
+  if (typeof clientId === "string") {
+    if (clientId.trim() === "") {
+      throw new AuthError(
+        "Apple Client ID cannot be empty",
+        AUTH_ERRORS.MISSING_CLIENT_ID,
+        400
+      );
+    }
+    return;
+  }
+  if (Array.isArray(clientId)) {
+    if (clientId.length === 0) {
+      throw new AuthError(
+        "At least one Apple Client ID must be provided",
+        AUTH_ERRORS.MISSING_CLIENT_ID,
+        400
+      );
+    }
+    clientId.forEach((id, index) => {
+      if (typeof id !== "string" || id.trim() === "") {
+        throw new AuthError(
+          `Invalid Apple Client ID at index ${index}`,
+          AUTH_ERRORS.MISSING_CLIENT_ID,
+          400
+        );
+      }
+    });
+    return;
+  }
+  throw new AuthError(
+    "Apple Client ID must be a string or an array of strings",
+    AUTH_ERRORS.MISSING_CLIENT_ID,
+    400
+  );
+}
+async function verifyAppleToken(token, clientId, options = {}) {
+  const {
+    timeout = 5e3,
+    logger = null,
+    clockTolerance = 300
+  } = options;
+  if (typeof timeout !== "number" || !Number.isFinite(timeout) || timeout <= 0) {
+    throw new AuthError(
+      "Timeout must be a positive finite number",
+      AUTH_ERRORS.INVALID_CONFIG,
+      400
+    );
+  }
+  if (typeof clockTolerance !== "number" || !Number.isFinite(clockTolerance) || clockTolerance < 0) {
+    throw new AuthError(
+      "Clock tolerance must be a non-negative finite number",
+      AUTH_ERRORS.INVALID_CONFIG,
+      400
+    );
+  }
+  if (!token || typeof token !== "string") {
+    throw new AuthError(
+      "Apple ID Token must be a non-empty string",
+      AUTH_ERRORS.MISSING_TOKEN,
+      401
+    );
+  }
+  const MAX_TOKEN_LENGTH = 5e3;
+  if (token.length > MAX_TOKEN_LENGTH) {
+    logger?.warn?.("Token size exceeds maximum allowed length", { length: token.length });
+    throw new AuthError(
+      "Token size exceeds maximum allowed length",
+      AUTH_ERRORS.TOKEN_TOO_LARGE,
+      400
+    );
+  }
+  if (token.split(".").length !== 3) {
+    throw new AuthError(
+      "Invalid token format",
+      AUTH_ERRORS.INVALID_TOKEN_FORMAT,
+      400
+    );
+  }
+  validateClientId2(clientId);
+  try {
+    const jwks = getAppleJWKS();
+    const verificationPromise = (0, import_jose.jwtVerify)(token, jwks, {
+      issuer: APPLE_ISSUER,
+      audience: clientId,
+      clockTolerance
+    });
+    let timeoutId;
+    const timeoutPromise = new Promise((_, reject) => {
+      timeoutId = setTimeout(
+        () => reject(new TimeoutError("Token verification timeout")),
+        timeout
+      );
+    });
+    let result;
+    try {
+      result = await Promise.race([verificationPromise, timeoutPromise]);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+    const payload = (
+      /** @type {any} */
+      result?.payload
+    );
+    if (!payload || !payload.sub) {
+      throw new AuthError(
+        "Invalid Apple token: user id missing",
+        AUTH_ERRORS.INVALID_USER_ID,
+        401
+      );
+    }
+    if (payload.email && payload.email_verified !== true && payload.email_verified !== "true") {
+      throw new AuthError(
+        "User email is not verified by Apple",
+        AUTH_ERRORS.EMAIL_NOT_VERIFIED,
+        401
+      );
+    }
+    logger?.info?.("Apple token verified successfully", { sub: payload.sub });
+    return Object.freeze({
+      id: payload.sub,
+      email: payload.email,
+      name: void 0,
+      picture: void 0,
+      provider: "apple",
+      raw: payload
+    });
+  } catch (error) {
+    if (error instanceof AuthError) throw error;
+    const err = (
+      /** @type {Error | any} */
+      error
+    );
+    if (err instanceof TimeoutError) {
+      logger?.warn?.("Apple token verification timeout", { timeout });
+      throw new AuthError(
+        "Token verification timeout. Please try again.",
+        AUTH_ERRORS.VERIFICATION_TIMEOUT,
+        500
+      );
+    }
+    const code = err?.code || "";
+    const msg = err?.message?.toLowerCase?.() || "";
+    if (code === "ERR_JWT_EXPIRED" || msg.includes("expired")) {
+      throw new AuthError(
+        "Apple session has expired",
+        AUTH_ERRORS.TOKEN_EXPIRED,
+        401
+      );
+    }
+    if (code === "ERR_JWT_CLAIM_VALIDATION_FAILED") {
+      if (msg.includes("iss")) {
+        throw new AuthError(
+          "Security Alert: Invalid token issuer",
+          AUTH_ERRORS.INVALID_ISSUER,
+          403
+        );
+      }
+      if (msg.includes("aud")) {
+        throw new AuthError(
+          "Token audience mismatch",
+          AUTH_ERRORS.AUDIENCE_MISMATCH,
+          401
+        );
+      }
+    }
+    logger?.error?.("Unexpected error during Apple token verification", {
+      originalError: err?.message
+    });
+    throw new AuthError(
+      "Apple authentication failed. Please check your credentials.",
+      AUTH_ERRORS.INVALID_TOKEN,
+      401
+    );
+  }
+}
+
 // src/utils/token.js
 function extractToken(authHeader) {
   if (!authHeader || typeof authHeader !== "string") {
@@ -339,7 +535,7 @@ var SocialAuth = class {
   /**
    * Verify an authentication token for a specific provider.
    * 
-   * @param {"google"} provider - The provider name (e.g. "google")
+   * @param {"google" | "apple"} provider - The provider name (e.g. "google", "apple")
    * @param {string} token - The raw ID token from the frontend
    * @param {VerifyOptions} [options] - Additional verification options
    * @returns {Promise<SocialUser>} The verified user profile
@@ -377,6 +573,25 @@ var SocialAuth = class {
         verifyOptions
       );
     }
+    if (provider === "apple") {
+      if (!this.config.apple?.clientId) {
+        throw new AuthError(
+          "Apple Client ID not configured",
+          AUTH_ERRORS.MISSING_CONFIG,
+          500
+        );
+      }
+      const verifyOptions = {
+        timeout: options.timeout ?? this.timeout,
+        logger: (options.logger ?? this.logger) || void 0,
+        clockTolerance: options.clockTolerance
+      };
+      return await verifyAppleToken(
+        token,
+        this.config.apple.clientId,
+        verifyOptions
+      );
+    }
     throw new AuthError(
       `Provider '${provider}' is not supported yet`,
       AUTH_ERRORS.UNSUPPORTED_PROVIDER,
@@ -402,6 +617,7 @@ var index_default = {
   AuthError,
   SocialAuth,
   extractToken,
+  verifyAppleToken,
   verifyGoogleToken
 });
 //# sourceMappingURL=index.cjs.map

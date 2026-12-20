@@ -38,16 +38,16 @@ Highly optimized, production-grade social authentication toolkit for Node.js.
 npm install social-auth-kit
 ```
 
-## 🚀 Quick Start (Google)
+## 🚀 Quick Start (Google & Apple)
 
 **ESM (`import`):**
 ```javascript
-import { verifyGoogleToken } from "social-auth-kit";
+import { verifyGoogleToken, verifyAppleToken, SocialAuth } from "social-auth-kit";
 ```
 
 **CommonJS (`require`):**
 ```javascript
-const { verifyGoogleToken } = require("social-auth-kit");
+const { verifyGoogleToken, verifyAppleToken, SocialAuth } = require("social-auth-kit");
 ```
 
 ```javascript

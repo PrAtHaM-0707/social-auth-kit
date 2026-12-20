@@ -20,6 +20,7 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
+    "lint": "eslint src tests",
     "build": "tsup",
     "build:types": "tsc --emitDeclarationOnly",
     "prepublishOnly": "npm run build && npm run build:types"
@@ -55,7 +56,10 @@
     "google-auth-library": "^10.6.1"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/express": "^5.0.6",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
     "tsup": "^9.0.0",
     "typescript": "^5.9.3",
     "vitest": "^4.0.18"
